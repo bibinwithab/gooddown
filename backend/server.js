@@ -32,6 +32,19 @@ app.use((req, res, next) => {
   next();
 });
 
+// Health check — used by PM2, uptime checks, and future reverse proxies.
+// Pings the DB with a trivial query so we notice when Postgres is down
+// but Node is still up. Returns 200 only if the DB round-trips.
+app.get("/api/health", async (req, res) => {
+  try {
+    const { default: pool } = await import("./db.js");
+    await pool.query("SELECT 1");
+    res.json({ status: "ok", db: "up", uptime: process.uptime() });
+  } catch (err) {
+    res.status(503).json({ status: "degraded", db: "down", error: err.message });
+  }
+});
+
 // API routes
 app.use("/api/materials", materialsRouter);
 app.use("/api/owners", ownersRouter);
